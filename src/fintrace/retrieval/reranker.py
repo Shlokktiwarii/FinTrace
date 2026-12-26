@@ -1,6 +1,9 @@
-from typing import Protocol
+from __future__ import annotations
 
-from sentence_transformers import CrossEncoder
+from typing import TYPE_CHECKING, Protocol
+
+if TYPE_CHECKING:
+    from sentence_transformers import CrossEncoder
 
 from fintrace.retrieval.models import SearchResult
 
@@ -30,10 +33,15 @@ class CrossEncoderReranker:
         if batch_size < 1:
             raise ValueError("Batch size must be at least 1")
 
-        self._model = model or CrossEncoder(
-            model_name,
-            device=device,
-        )
+        if model is None:
+          from sentence_transformers import CrossEncoder
+
+          model = CrossEncoder(
+          model_name,
+          device=device,
+         )
+
+        self._model = model
         self._batch_size = batch_size
 
     def rerank(

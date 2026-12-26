@@ -1,5 +1,5 @@
 from uuid import NAMESPACE_URL, uuid5
-
+from qdrant_client.models import TextQuery
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
     Distance,
@@ -36,6 +36,31 @@ class QdrantVectorStore:
 
         self._ensure_collection()
 
+    def search_text(
+    self,
+    query: str,
+    limit: int = 5,
+    ) -> list[SearchResult]:
+
+      if not query.strip():
+        raise ValueError("Query must not be empty")
+
+      if limit < 1:
+        raise ValueError("Limit must be at least 1")
+
+      response = self.client.query_points(
+        collection_name=self.collection_name,
+        query=TextQuery(text=query),
+        using="text",
+        limit=limit,
+        with_payload=True,
+        with_vectors=False,
+      )
+
+      return [
+        self._to_search_result(point)
+        for point in response.points
+      ]
     def _ensure_collection(self) -> None:
         """Create the collection if necessary and validate its dimension."""
         collections = self.client.get_collections().collections
