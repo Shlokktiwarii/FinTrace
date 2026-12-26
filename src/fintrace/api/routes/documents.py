@@ -16,7 +16,7 @@ from fastapi.responses import Response
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from fintrace.api.dependencies import load_all_chunks
+
 from fintrace.core.config import get_settings
 from fintrace.database.models import Document
 from fintrace.database.session import get_db
@@ -196,14 +196,6 @@ async def upload_document(
                 detail="No extractable text found in the PDF.",
             )
 
-        # 10. Refresh BM25 index.
-        updated_chunks = await run_in_threadpool(
-            load_all_chunks,
-            services["vector_store"],
-        )
-
-        services["sparse_retriever"].index(updated_chunks)
-        services["chunks"] = updated_chunks
 
         # 11. Update database record.
         document.status = "completed"

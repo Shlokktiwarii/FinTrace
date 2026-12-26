@@ -1,3 +1,4 @@
+import os
 from contextlib import asynccontextmanager
 from fintrace.api.routes.documents import router as documents_router
 from fastapi import FastAPI
@@ -43,12 +44,14 @@ app.include_router(
     prefix="/api/v1",
     tags=["Financial Research"],
 )
+allowed_origins = ["http://localhost:3000", "http://127.0.0.1:3000"]
+frontend_origin = os.getenv("FRONTEND_ORIGIN", "").strip().rstrip("/")
+if frontend_origin.startswith("https://") and "*" not in frontend_origin:
+    allowed_origins.append(frontend_origin)
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-    ],
+    allow_origins=allowed_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

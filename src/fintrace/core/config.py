@@ -26,8 +26,12 @@ class Settings(BaseSettings):
     embedding_model: str = "BAAI/bge-small-en-v1.5"
     embedding_dimension: int = 384
     embedding_device: str = "cpu"
-    embedding_batch_size: int = 32
+    embedding_batch_size: int = 4
 
+    #Reranker
+    reranker_model: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    reranker_batch_size: int = 4
+    
     # LLM
     llm_provider: str = "openrouter"
     llm_model: str = "openrouter/free"

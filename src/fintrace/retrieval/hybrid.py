@@ -1,16 +1,24 @@
 from fintrace.retrieval.fusion import reciprocal_rank_fusion
 from fintrace.retrieval.models import SearchResult
 from fintrace.retrieval.service import DenseRetrievalService
-from fintrace.retrieval.sparse import BM25SparseRetriever
+from typing import Protocol
 
 
+class SparseRetriever(Protocol):
+
+    def search(
+        self,
+        query: str,
+        limit: int = 5,
+    ) -> list[SearchResult]:
+        ...
 class HybridRetrievalService:
     """Combine dense and sparse retrieval using RRF."""
 
     def __init__(
         self,
         dense_retriever: DenseRetrievalService,
-        sparse_retriever: BM25SparseRetriever,
+        sparse_retriever: SparseRetriever,
         rrf_k: int = 60,
     ) -> None:
         if rrf_k < 1:
