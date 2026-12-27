@@ -1,3 +1,4 @@
+from fintrace.core.query_timing import stage
 from fintrace.retrieval.fusion import reciprocal_rank_fusion
 from fintrace.retrieval.models import SearchResult
 from fintrace.retrieval.service import DenseRetrievalService
@@ -49,16 +50,18 @@ class HybridRetrievalService:
             limit=candidate_limit,
         )
 
-        sparse_results = self._sparse_retriever.search(
-            query=query,
-            limit=candidate_limit,
-        )
+        with stage("bm25"):
+            sparse_results = self._sparse_retriever.search(
+                query=query,
+                limit=candidate_limit,
+            )
 
-        return reciprocal_rank_fusion(
-            result_lists=[
-                dense_results,
-                sparse_results,
-            ],
-            limit=limit,
-            k=self._rrf_k,
-        )
+        with stage("fusion"):
+            return reciprocal_rank_fusion(
+                result_lists=[
+                    dense_results,
+                    sparse_results,
+                ],
+                limit=limit,
+                k=self._rrf_k,
+            )

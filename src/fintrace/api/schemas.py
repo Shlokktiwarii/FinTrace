@@ -5,6 +5,7 @@ class QueryRequest(BaseModel):
     question: str = Field(min_length=3, max_length=2000)
     limit: int = Field(default=5, ge=1, le=10)
     candidate_limit: int = Field(default=10, ge=5, le=30)
+    rerank_limit: int | None = Field(default=None, ge=1, le=30)
 
 
 class CitationResponse(BaseModel):

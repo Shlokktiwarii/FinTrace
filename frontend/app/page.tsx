@@ -253,7 +253,7 @@ export default function Home() {
             <span className="live-dot" />
 
             <div>
-              <strong>System operational</strong>
+              <strong>Research workspace</strong>
               <small>FinTrace API workspace</small>
             </div>
           </div>
@@ -713,11 +713,6 @@ export default function Home() {
                   <div>
                     <strong>Unable to complete research</strong>
                     <p>{error}</p>
-
-                    <small>
-                      Check that your FastAPI server is running and CORS
-                      is configured.
-                    </small>
                   </div>
                 </div>
               )}
