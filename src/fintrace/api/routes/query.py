@@ -1,6 +1,7 @@
 from fastapi import APIRouter, HTTPException, Request, Response
 
 from fintrace.core.query_timing import logger, stage, trace_query
+from fintrace.generation.answer_parser import AnswerFormatError
 from fintrace.generation.prompt_builder import EvidencePromptBuilder
 from fintrace.api.schemas import (
     CitationResponse,
@@ -28,6 +29,13 @@ def query_financial_documents(
     with trace_query(payload.candidate_limit, pool) as (request_id, timings):
         try:
             result = _answer(payload, request)
+        except AnswerFormatError as exc:
+            logger.warning("query=%s parse_reason=%s", request_id, exc.code)
+            raise HTTPException(
+                status_code=502,
+                detail="The model returned an invalid answer. Please retry.",
+                headers={"X-Request-ID": request_id, "X-Parse-Reason": exc.code},
+            ) from exc
         except HTTPException as exc:
             exc.headers = {**(exc.headers or {}), "X-Request-ID": request_id}
             raise
@@ -107,6 +115,8 @@ def _answer(payload: QueryRequest, request: Request) -> QueryResponse:
             ),
         )
 
+    except AnswerFormatError:
+        raise
     except ValueError as exc:
         raise HTTPException(
             status_code=422,

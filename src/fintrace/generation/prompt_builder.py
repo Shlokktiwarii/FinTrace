@@ -61,9 +61,14 @@ class EvidencePromptBuilder:
             "4. If evidence does not establish the answer, say that the "
             "available evidence is insufficient.\n"
             "5. Distinguish reported facts from calculations or inferences.\n"
-            "6. Return valid JSON with exactly these keys:\n"
-            '   {"answer": "...", "citation_ids": ["E1"], '
-            '"abstained": false}\n\n'
+            "6. Return one JSON object only, with no Markdown or extra text.\n"
+            "7. If supported, cite only supplied evidence. List each ID once, "
+            "without brackets in citation_ids. Include every inline citation. Example:\n"
+            '   {"answer": "Supported fact [E1].", "citation_ids": ["E1"], '
+            '"abstained": false}\n'
+            "8. If insufficient, use no inline citations and return exactly:\n"
+            '   {"answer": "The available evidence is insufficient to answer this question.", '
+            '"citation_ids": [], "abstained": true}\n\n'
             f"Question:\n{question.strip()}\n\n"
             "Evidence JSON:\n"
             f"{json.dumps(evidence_payload, ensure_ascii=False)}"

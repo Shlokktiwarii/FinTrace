@@ -26,7 +26,11 @@ def main() -> None:
             print("HTTP", response.status_code, f"{perf_counter()-started:.1f}s",
                   "request", response.headers.get("x-request-id", "unknown"))
             if not response.is_success:
-                print("Check the corresponding backend logs.")
+                reason = response.headers.get("x-parse-reason")
+                if reason:
+                    print("Model output error:", reason)
+                else:
+                    print("Check backend logs.")
                 continue
             if "server-timing" not in response.headers:
                 raise SystemExit("Missing timings. Check that the API is running the patched code.")
