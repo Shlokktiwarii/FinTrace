@@ -1,3 +1,4 @@
+from fintrace.core.query_timing import stage
 from fintrace.retrieval.embeddings import EmbeddingProvider
 from fintrace.retrieval.models import SearchResult
 from fintrace.retrieval.vector_store import VectorStore
@@ -27,19 +28,11 @@ class DenseRetrievalService:
         if limit < 1:
             raise ValueError("Limit must be at least 1")
 
-        query_embedding = self.embedding_provider.embed(query)
+        with stage("embedding"):
+            query_embedding = self.embedding_provider.embed(query)
 
-        return self.vector_store.search(
-            query_embedding=query_embedding,
-            limit=limit,
-        )
-
-        query_embedding = self._embedding_provider.embed(query)
-
-        if len(query_embedding) != self._embedding_provider.dimension:
-            raise ValueError("Query embedding has an unexpected dimension")
-
-        return self._vector_store.search(
-            query_embedding=query_embedding,
-            limit=limit,
+        with stage("dense"):
+            return self.vector_store.search(
+                query_embedding=query_embedding,
+                limit=limit,
             )

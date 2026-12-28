@@ -1,5 +1,7 @@
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Request, Response
 
+from fintrace.core.query_timing import logger, stage, trace_query
+from fintrace.generation.answer_parser import AnswerFormatError
 from fintrace.generation.prompt_builder import EvidencePromptBuilder
 from fintrace.api.schemas import (
     CitationResponse,
@@ -16,7 +18,35 @@ router = APIRouter()
 def query_financial_documents(
     payload: QueryRequest,
     request: Request,
+    response: Response,
 ):
+    # The caller can narrow the fused list without narrowing either search.
+    pool = payload.candidate_limit
+    if payload.rerank_limit is not None:
+        pool = min(pool, payload.rerank_limit)
+    if pool < payload.limit:
+        raise HTTPException(status_code=422, detail="Candidate pool is smaller than limit.")
+    with trace_query(payload.candidate_limit, pool) as (request_id, timings):
+        try:
+            result = _answer(payload, request)
+        except AnswerFormatError as exc:
+            logger.warning("query=%s parse_reason=%s", request_id, exc.code)
+            raise HTTPException(
+                status_code=502,
+                detail="The model returned an invalid answer. Please retry.",
+                headers={"X-Request-ID": request_id, "X-Parse-Reason": exc.code},
+            ) from exc
+        except HTTPException as exc:
+            exc.headers = {**(exc.headers or {}), "X-Request-ID": request_id}
+            raise
+    response.headers["X-Request-ID"] = request_id
+    response.headers["Server-Timing"] = ", ".join(
+        f"{key};dur={ms:.1f}" for key, ms in timings.items()
+    )
+    return result
+
+
+def _answer(payload: QueryRequest, request: Request) -> QueryResponse:
     services = request.app.state.services
 
     try:
@@ -25,6 +55,7 @@ def query_financial_documents(
             query=payload.question,
             limit=payload.limit,
             candidate_limit=payload.candidate_limit,
+            **({"rerank_limit": payload.rerank_limit} if payload.rerank_limit is not None else {}),
         )
 
         # 2. Build evidence using the same builder as generation.
@@ -38,10 +69,11 @@ def query_financial_documents(
         )
 
         # 4. Verify citations and numerical consistency.
-        verification = services["verification"].verify(
-            answer=generated_answer,
-            evidence=evidence,
-        )
+        with stage("verify"):
+            verification = services["verification"].verify(
+                answer=generated_answer,
+                evidence=evidence,
+            )
 
         # 5. Map citations to their evidence.
         evidence_by_id = {
@@ -83,6 +115,8 @@ def query_financial_documents(
             ),
         )
 
+    except AnswerFormatError:
+        raise
     except ValueError as exc:
         raise HTTPException(
             status_code=422,
@@ -90,7 +124,8 @@ def query_financial_documents(
         ) from exc
 
     except Exception as exc:
-        # Log the exception in production; do not expose internals.
+        # Keep provider messages and documents out of responses and logs.
+        logger.error("Query processing failed: %s", type(exc).__name__)
         raise HTTPException(
             status_code=500,
             detail="An error occurred while processing your question.",

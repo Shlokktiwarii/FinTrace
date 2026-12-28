@@ -1,3 +1,4 @@
+from fintrace.core.query_timing import stage
 from fintrace.generation.answer_parser import AnswerParser
 from fintrace.generation.models import GeneratedAnswer
 from fintrace.generation.prompt_builder import EvidencePromptBuilder
@@ -47,10 +48,12 @@ class GenerationService:
             evidence=evidence,
         )
 
-        response = self._provider.generate(prompt)
+        with stage("llm"):
+            response = self._provider.generate(prompt)
 
-        return self._answer_parser.parse(
-            question=question,
-            response=response,
-            evidence=evidence,
-        )
+        with stage("parse"):
+            return self._answer_parser.parse(
+                question=question,
+                response=response,
+                evidence=evidence,
+            )

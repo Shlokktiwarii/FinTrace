@@ -43,16 +43,33 @@ export async function askFinTrace(
       question,
       limit: 5,
       candidate_limit: 20,
+      rerank_limit: 20,
     }),
+  }).catch(() => {
+    throw new Error("No response from FinTrace. Check your connection and retry in a moment.");
   });
 
+  const id = response.headers.get("X-Request-ID");
+  const reference = id ? ` (request ${id})` : "";
   if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(errorText || `API error: ${response.status}`);
+    const messages: Record<number, string> = {
+      422: "The question or generated answer failed validation.",
+      429: "Too many requests. Wait a moment before trying again.",
+      500: "FinTrace could not process the question.",
+      502: "The upstream service did not return a valid answer.",
+      503: "The research service is temporarily unavailable.",
+      504: "The research request timed out.",
+      524: "The gateway timed out waiting for FinTrace.",
+    };
+    const message = messages[response.status] ?? "The research request failed.";
+    throw new Error(`${message} HTTP ${response.status}${reference}`);
   }
 
-  return response.json();
+  return response.json().catch(() => {
+    throw new Error(`FinTrace returned an unreadable response.${reference}`);
+  });
 }
+
 export interface DocumentUploadResponse {
   document_id: string;
   filename: string;
